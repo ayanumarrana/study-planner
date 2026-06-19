@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyPlan AI</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        header {
+            background: #4f46e5;
+            color: white;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        header h1 { font-size: 2.5rem; margin-bottom: 0.5rem; }
+
+        .main {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 2rem;
+        }
+
+        .input-panel, .output-panel {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .form-group { margin-bottom: 1.2rem; }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #444;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        input:focus, textarea:focus {
+            border-color: #4f46e5;
+            outline: none;
+        }
+
+        .generate-btn {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            padding: 14px 32px;
+            font-size: 1.1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: bold;
+        }
+
+        .generate-btn:hover { transform: translateY(-2px); }
+
+        .day {
+            margin-bottom: 1.2rem;
+            padding: 1rem;
+            background: #f1f5f9;
+            border-radius: 8px;
+            border-left: 5px solid #4f46e5;
+        }
+
+        .topic {
+            margin: 8px 0;
+            padding: 8px 12px;
+            background: white;
+            border-radius: 6px;
+        }
+
+        .tips { background: #ecfdf5; padding: 1rem; border-radius: 8px; }
+
+        .schedule-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .regen-btn {
+            background: #64748b;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .week-summary {
+            background: #e0e7ff;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+            font-weight: 500;
+        }
+
+        @media (max-width: 900px) {
+            .main { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📚 StudyPlan AI</h1>
+            <p>Your personal AI study scheduler</p>
+        </header>
+        
+        <div class="main">
+            <!-- Input Section -->
+            <div class="input-panel">
+                <h2>📋 Enter Your Syllabus & Goals</h2>
+                
+                <div class="form-group">
+                    <label for="subjects">Subjects / Topics (one per line)</label>
+                    <textarea id="subjects" rows="6" placeholder="Mathematics&#10;Chapter 1: Algebra&#10;Physics&#10;..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="total-hours">Total Study Hours Available per Week</label>
+                    <input type="number" id="total-hours" value="20" min="5" max="100">
+                </div>
+                
+                <div class="form-group">
+                    <label for="deadline">Exam / Deadline Date</label>
+                    <input type="date" id="deadline">
+                </div>
+                
+                <div class="form-group">
+                    <label for="goals">Specific Goals (optional)</label>
+                    <textarea id="goals" rows="3" placeholder="Master calculus derivatives&#10;Prepare for midterm..."></textarea>
+                </div>
+                
+                <button onclick="generateSchedule()" class="generate-btn">✨ Generate AI Study Plan</button>
+            </div>
+            
+            <!-- Output Section -->
+            <div class="output-panel" id="output-panel" style="display: none;">
+                <div class="schedule-header">
+                    <h2>Your Personalized Study Schedule</h2>
+                    <button onclick="regenerateSchedule()" class="regen-btn">Regenerate</button>
+                </div>
+                
+                <div id="schedule-content"></div>
+                
+                <div class="tips">
+                    <h3>💡 AI Tips</h3>
+                    <ul id="tips-list"></ul>
+                </div>
+            </div>
+        </div>
+        
+        <footer style="text-align:center; padding:1.5rem; color:#666; border-top:1px solid #eee;">
+            <p>StudyPlan AI Prototype • Single File Demo</p>
+        </footer>
+    </div>
+
+    <script>
+        let currentSchedule = null;
+
+        function generateSchedule() {
+            const subjectsText = document.getElementById('subjects').value.trim();
+            const totalHours = parseInt(document.getElementById('total-hours').value) || 20;
+            const deadlineStr = document.getElementById('deadline').value;
+            const goalsText = document.getElementById('goals').value.trim();
+            
+            if (!subjectsText) {
+                alert("Please enter some subjects or topics!");
+                return;
+            }
+            
+            const subjects = subjectsText.split('\n').filter(s => s.trim() !== '');
+            const goals = goalsText ? goalsText.split('\n').filter(g => g.trim() !== '') : [];
+            
+            let daysUntilDeadline = 14;
+            if (deadlineStr) {
+                const deadline = new Date(deadlineStr);
+                const today = new Date();
+                daysUntilDeadline = Math.max(7, Math.ceil((deadline - today) / (1000 * 60 * 60 * 24)));
+            }
+            
+            currentSchedule = createAISchedule(subjects, totalHours, daysUntilDeadline, goals);
+            displaySchedule(currentSchedule);
+            document.getElementById('output-panel').style.display = 'block';
+        }
+
+        function createAISchedule(subjects, totalHoursPerWeek, days, goals) {
+            const schedule = [];
+            const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+            const prioritized = goals.length ? [...goals.slice(0,2), ...subjects] : [...subjects];
+            
+            const hoursPerDay = Math.floor(totalHoursPerWeek / 6);
+            let topicIndex = 0;
+
+            for (let d = 0; d < Math.min(days, 21); d++) {
+                const dayName = daysOfWeek[d % 7];
+                const dayTopics = [];
+                const sessionsToday = Math.min(4, Math.floor(hoursPerDay / 2));
+
+                for (let s = 0; s < sessionsToday; s++) {
+                    if (topicIndex < prioritized.length) {
+                        const topic = prioritized[topicIndex % prioritized.length];
+                        dayTopics.push({
+                            topic: topic,
+                            duration: `${Math.floor(hoursPerDay / sessionsToday)} hrs`,
+                            progress: Math.random() > 0.7 ? 'Review' : 'New'
+                        });
+                        topicIndex++;
+                    } else {
+                        dayTopics.push({ topic: 'Revision / Practice Tests', duration: '1-2 hrs', progress: 'Maintenance' });
+                    }
+                }
+                
+                schedule.push({ day: dayName, date: `Day ${d+1}`, topics: dayTopics });
+            }
+            
+            return {
+                schedule: schedule,
+                totalTopics: subjects.length,
+                estimatedCompletion: `${Math.ceil(days / 7)} weeks`
+            };
+        }
+
+        function displaySchedule(scheduleData) {
+            const content = document.getElementById('schedule-content');
+            let html = `<div class="week-summary"><strong>Plan Summary:</strong> ${scheduleData.totalTopics} topics • Est. completion: ${scheduleData.estimatedCompletion}</div>`;
+            
+            scheduleData.schedule.forEach(day => {
+                html += `
+                    <div class="day">
+                        <h4>${day.day} <span style="font-weight:normal; color:#666;">(${day.date})</span></h4>
+                        ${day.topics.map(t => `
+                            <div class="topic">
+                                <strong>${t.topic}</strong> 
+                                <span style="float:right; color:#10b981;">${t.duration}</span>
+                                <br><small>${t.progress}</small>
+                            </div>
+                        `).join('')}
+                    </div>`;
+            });
+            
+            content.innerHTML = html;
+            
+            document.getElementById('tips-list').innerHTML = `
+                <li>Pomodoro technique: 25 min study + 5 min break</li>
+                <li>Review previous day's material before new topics</li>
+                <li>Track your progress daily</li>
+                <li>Adjust hours based on your energy levels</li>
+            `;
+        }
+
+        function regenerateSchedule() {
+            if (confirm('Generate a new variation?')) generateSchedule();
+        }
+
+        // Auto-fill example on load
+        window.onload = () => {
+            const dateInput = document.getElementById('deadline');
+            const twoWeeks = new Date();
+            twoWeeks.setDate(twoWeeks.getDate() + 14);
+            dateInput.value = twoWeeks.toISOString().split('T')[0];
+            
+            document.getElementById('subjects').value = `Mathematics\nAlgebra Basics\nCalculus Derivatives\nPhysics\nMechanics\nChemistry\nOrganic Reactions`;
+        };
+    </script>
+</body>
+</html>
